@@ -1,9 +1,9 @@
-MovieHub - ڕێنمایی
-1) console.firebase.google.com: پڕۆژەیەک دروست بکە (بەخۆڕایی)
-2) Build > Authentication > Sign-in method > Email/Password چالاک بکە، پاشان Users > Add user (ئیمەیڵ و پاسوۆردی خۆت)
-3) Build > Firestore Database > Create database
-4) Firestore > Rules: ناوەڕۆکی firestore.rules لێرە دابنێ، ئیمەیڵەکەت بنووسە، Publish
-5) Project settings > Your apps > Web: زانیارییەکان لە firebase-config.js دابنێ
-6) Authentication > Settings > Authorized domains: USERNAME.github.io زیاد بکە
-7) فایلەکان بەرز بکە بۆ GitHub، Settings > Pages > Deploy from branch (main)
-8) بەشی ئادمین: https://USERNAME.github.io/REPO/admin.html
+MovieHub - ڕێنمایی (بێ Firebase، تەنها GitHub)
+1) هەموو فایلەکان بەرز بکە بۆ ڕیپۆیەک لەسەر GitHub (فایلی movies.json و config.js وەک خۆیان بن)
+2) Settings > Pages > Deploy from branch > main > / (root)
+3) تۆکن دروست بکە: GitHub > Settings > Developer settings > Personal access tokens > Fine-grained tokens > Generate new token
+   - Repository access: Only select repositories (ڕیپۆی MovieHub)
+   - Permissions > Repository permissions > Contents: Read and write
+   - تۆکنەکە کۆپی بکە و بە کەس مەدە
+4) بڕۆ بۆ https://USERNAME.github.io/REPO/admin.html ، تۆکنەکە دابنێ
+5) دوگمەی + بۆ زیادکردنی فلم. دوای هەر گۆڕانکارییەک نزیکەی ١ خولەک دەخایەنێت تا دەرکەوێت.

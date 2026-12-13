@@ -1,5 +1,3 @@
-import { db } from './firebase-config.js';
-import { collection, getDocs, query, orderBy, doc, updateDoc, increment } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -36,7 +34,7 @@ function render() {
   if (!movies.length) h = '<p class="msg">هێشتا هیچ فلمێک زیاد نەکراوە</p>';
   else if (q) h = grid('ئەنجامی گەڕان: ' + esc(q), movies.filter(m => m.title.toLowerCase().includes(q.toLowerCase())));
   else if (view === 'home') {
-    const pop = [...movies].sort((a, b) => (b.views || 0) - (a.views || 0) || (b.rating || 0) - (a.rating || 0)).slice(0, 14);
+    const pop = [...movies].sort((a, b) => (b.rating || 0) - (a.rating || 0)).slice(0, 14);
     h = hero() + row('زۆرترین بینراو', '🔥', pop, 'all') + row('نوێترین فلمەکان', '✨', movies.slice(0, 14), 'all') +
       cats.map(c => row(c, '🎬', movies.filter(m => m.category === c).slice(0, 14), 'genres')).join('');
   }
@@ -51,7 +49,7 @@ function render() {
 
 function openM(id, play) {
   const m = movies.find(x => x.id === id); if (!m) return; cur = m;
-  $('#mbox').innerHTML = `<button class="x" data-close>✕</button><div class="stage" id="stage" style="background-image:url('${esc(m.backdrop || m.poster)}')"><button class="bigplay" data-start>▶</button></div><div class="mi"><h2>${esc(m.title)}</h2><div class="meta"><span>📅 ${esc(m.year || '-')}</span><span>${esc(m.category || '')}</span><span>★ ${esc(m.rating || '-')}</span><span>👁 ${m.views || 0}</span></div><p>${esc(m.desc || '')}</p><button class="btn ghost heartb ${favs.includes(m.id) ? 'on' : ''}" data-fav="${m.id}">♥ دڵخواز</button></div>`;
+  $('#mbox').innerHTML = `<button class="x" data-close>✕</button><div class="stage" id="stage" style="background-image:url('${esc(m.backdrop || m.poster)}')"><button class="bigplay" data-start>▶</button></div><div class="mi"><h2>${esc(m.title)}</h2><div class="meta"><span>📅 ${esc(m.year || '-')}</span><span>${esc(m.category || '')}</span><span>★ ${esc(m.rating || '-')}</span></div><p>${esc(m.desc || '')}</p><button class="btn ghost heartb ${favs.includes(m.id) ? 'on' : ''}" data-fav="${m.id}">♥ دڵخواز</button></div>`;
   $('#modal').classList.add('on');
   if (play) start();
 }
@@ -72,7 +70,6 @@ function start() {
     v.onerror = () => s.insertAdjacentHTML('beforeend', '<p class="perr">لینکی ڤیدیۆ کار ناکات</p>');
   }
   hist = [cur.id, ...hist.filter(x => x !== cur.id)].slice(0, 40); sv('hist', hist);
-  updateDoc(doc(db, 'movies', cur.id), { views: increment(1) }).catch(() => {});
 }
 
 function closeM() {
@@ -104,9 +101,9 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeM(); })
 
 (async () => {
   try {
-    const s = await getDocs(query(collection(db, 'movies'), orderBy('createdAt', 'desc')));
-    movies = s.docs.map(d => ({ id: d.id, ...d.data() }));
+    const r = await fetch('movies.json?t=' + Date.now(), { cache: 'no-store' });
+    movies = await r.json();
     favs = favs.filter(id => movies.some(m => m.id === id));
-  } catch (e) { console.error(e); $('#main').innerHTML = '<p class="msg">نەتوانرا فلمەکان بهێنرێن. دڵنیابە firebase-config.js ڕێک خراوە.</p>'; return; }
+  } catch (e) { console.error(e); $('#main').innerHTML = '<p class="msg">نەتوانرا فلمەکان بهێنرێن.</p>'; return; }
   render();
 })();

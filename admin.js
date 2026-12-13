@@ -1,24 +1,56 @@
-import { db, auth } from './firebase-config.js';
-import { signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { collection, getDocs, query, orderBy, addDoc, setDoc, deleteDoc, doc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { GH } from './config.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let movies = [];
+const h = location.hostname, parts = location.pathname.split('/').filter(Boolean);
+const owner = GH.owner || h.split('.')[0];
+const repo = GH.repo || (h.endsWith('github.io') ? (parts[0] && !parts[0].endsWith('.html') ? parts[0] : owner + '.github.io') : '');
+const branch = GH.branch || 'main';
+let token = localStorage.getItem('ghtoken') || '', movies = [];
 
-function loginView() {
-  $('#app').innerHTML = `<div class="login"><div class="logo" style="justify-content:center"><i>▶</i><span>Movie<b>Hub</b></span></div><p style="color:var(--m)">بەشی بەڕێوەبەر</p><input id="em" type="email" placeholder="ئیمەیڵ" dir="ltr"><input id="pw" type="password" placeholder="پاسوۆرد" dir="ltr"><button class="btn" id="go">چوونەژوورەوە</button><p id="err" style="color:#f87171;font-size:13px"></p></div>`;
+const api = (path, opt = {}) => fetch(`https://api.github.com/repos/${owner}/${repo}${path}`, {
+  ...opt, cache: 'no-store',
+  headers: { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }
+});
+const enc = s => { const b = new TextEncoder().encode(s); let t = ''; for (let i = 0; i < b.length; i += 8000) t += String.fromCharCode(...b.slice(i, i + 8000)); return btoa(t); };
+const dec = s => { const t = atob(s.replace(/\n/g, '')); return new TextDecoder().decode(Uint8Array.from(t, c => c.charCodeAt(0))); };
+
+async function getFile() {
+  const r = await api(`/contents/movies.json?ref=${branch}`);
+  if (r.status === 404) return { arr: [], sha: null };
+  if (!r.ok) throw new Error(r.status);
+  const j = await r.json();
+  return { arr: JSON.parse(dec(j.content) || '[]'), sha: j.sha };
+}
+
+async function mutate(fn, msg) {
+  const { arr, sha } = await getFile();
+  const out = fn(arr);
+  const r = await api('/contents/movies.json', { method: 'PUT', body: JSON.stringify({ message: msg, content: enc(JSON.stringify(out, null, 1)), sha: sha || undefined, branch }) });
+  if (!r.ok) throw new Error(r.status);
+  movies = out;
+}
+
+function loginView(err = '') {
+  $('#app').innerHTML = `<div class="login"><div class="logo" style="justify-content:center"><i>▶</i><span>Movie<b>Hub</b></span></div><p style="color:var(--m)">بەشی بەڕێوەبەر</p><input id="tk" type="password" placeholder="GitHub Token" dir="ltr"><button class="btn" id="go">چوونەژوورەوە</button><p id="err" style="color:#f87171;font-size:13px">${err}</p></div>`;
   $('#go').onclick = async () => {
-    try { await signInWithEmailAndPassword(auth, $('#em').value.trim(), $('#pw').value); }
-    catch { $('#err').textContent = 'ئیمەیڵ یان پاسوۆرد هەڵەیە'; }
+    token = $('#tk').value.trim();
+    if (!repo) return $('#err').textContent = 'config.js ڕێک نەخراوە';
+    try {
+      const r = await api('');
+      if (r.status === 401 || r.status === 403) { token = ''; return $('#err').textContent = 'تۆکن هەڵەیە'; }
+      if (r.status === 404) { token = ''; return $('#err').textContent = 'ئەم تۆکنە دەستی بە ڕیپۆکە نییە'; }
+      const j = await r.json();
+      if (!j.permissions?.push) { token = ''; return $('#err').textContent = 'تۆکنەکە مۆڵەتی نووسینی نییە (Contents: Read and write)'; }
+      localStorage.setItem('ghtoken', token); load();
+    } catch { $('#err').textContent = 'پەیوەندی نییە'; }
   };
 }
 
-async function load() {
-  const s = await getDocs(query(collection(db, 'movies'), orderBy('createdAt', 'desc')));
-  movies = s.docs.map(d => ({ id: d.id, ...d.data() }));
-  $('#app').innerHTML = `<header class="top"><div class="logo"><i>▶</i><span>Admin</span></div><div style="flex:1;color:var(--m)">${movies.length} فلم</div><a class="btn ghost" href="index.html" style="padding:8px 16px">ماڵپەڕ</a><button class="btn ghost" id="out" style="padding:8px 16px">دەرچوون</button></header><main style="max-width:760px;margin:auto">${movies.map(m => `<div class="ar"><img src="${esc(m.poster)}" alt=""><div><b>${esc(m.title)}</b><br><small>${esc(m.category || '')} • ${esc(m.year || '')} • 👁 ${m.views || 0}</small></div><button data-edit="${m.id}">دەستکاری</button><button class="del" data-del="${m.id}">سڕینەوە</button></div>`).join('') || '<p class="msg">هێشتا فلم نییە. دوگمەی + دابگرە.</p>'}</main><button class="fab" id="add">+</button>`;
-  $('#out').onclick = () => signOut(auth);
+async function load(note = '') {
+  try { movies = (await getFile()).arr; } catch { localStorage.removeItem('ghtoken'); return loginView('نەتوانرا بچیتە ژوورەوە، تۆکنەکە دووبارە بنووسە'); }
+  $('#app').innerHTML = `<header class="top"><div class="logo"><i>▶</i><span>Admin</span></div><div style="flex:1;color:var(--m)">${movies.length} فلم</div><a class="btn ghost" href="index.html" style="padding:8px 16px">ماڵپەڕ</a><button class="btn ghost" id="out" style="padding:8px 16px">دەرچوون</button></header><main style="max-width:760px;margin:auto">${note ? `<p class="msg" style="padding:10px;color:#86efac">${note}</p>` : ''}${movies.map(m => `<div class="ar"><img src="${esc(m.poster)}" alt=""><div><b>${esc(m.title)}</b><br><small>${esc(m.category || '')} • ${esc(m.year || '')}</small></div><button data-edit="${m.id}">دەستکاری</button><button class="del" data-del="${m.id}">سڕینەوە</button></div>`).join('') || '<p class="msg">هێشتا فلم نییە. دوگمەی + دابگرە.</p>'}</main><button class="fab" id="add">+</button>`;
+  $('#out').onclick = () => { localStorage.removeItem('ghtoken'); token = ''; loginView(); };
   $('#add').onclick = () => form();
 }
 
@@ -38,19 +70,22 @@ function form(m = {}) {
     const v = k => $('#f_' + k).value.trim();
     const d = { title: v('title'), video: v('video'), poster: v('poster'), backdrop: v('backdrop'), category: v('category'), year: +v('year') || null, rating: +v('rating') || null, desc: v('desc'), featured: $('#f_featured').checked };
     if (!d.title || !d.video || !d.poster) return $('#err').textContent = 'ناو و لینکی ڤیدیۆ و پۆستەر پێویستن';
+    $('#save').disabled = true; $('#save').textContent = '...';
     try {
-      if (m.id) await setDoc(doc(db, 'movies', m.id), d, { merge: true });
-      else await addDoc(collection(db, 'movies'), { ...d, views: 0, createdAt: serverTimestamp() });
-      $('#modal').classList.remove('on'); load();
-    } catch (e) { $('#err').textContent = 'نەتوانرا پاشەکەوت بکرێت: ' + e.code; }
+      await mutate(arr => m.id ? arr.map(x => x.id === m.id ? { ...x, ...d } : x) : [{ ...d, id: Date.now().toString(36), createdAt: Date.now() }, ...arr], (m.id ? 'Edit: ' : 'Add: ') + d.title);
+      $('#modal').classList.remove('on'); load('پاشەکەوت کرا. دوای نزیکەی ١ خولەک لە ماڵپەڕەکە دەردەکەوێت.');
+    } catch (e) { $('#save').disabled = false; $('#save').textContent = 'پاشەکەوتکردن'; $('#err').textContent = 'نەتوانرا پاشەکەوت بکرێت (' + e.message + ')'; }
   };
 }
 
 document.addEventListener('click', async e => {
   const ed = e.target.closest('[data-edit]'), dl = e.target.closest('[data-del]');
   if (ed) form(movies.find(m => m.id === ed.dataset.edit));
-  if (dl && confirm('دڵنیایت لە سڕینەوە؟')) { await deleteDoc(doc(db, 'movies', dl.dataset.del)); load(); }
+  if (dl && confirm('دڵنیایت لە سڕینەوە؟')) {
+    try { await mutate(arr => arr.filter(x => x.id !== dl.dataset.del), 'Delete movie'); load('سڕایەوە. دوای نزیکەی ١ خولەک لە ماڵپەڕەکە نامێنێت.'); }
+    catch { alert('نەتوانرا بسڕدرێتەوە'); }
+  }
   if (e.target.id === 'modal') $('#modal').classList.remove('on');
 });
 
-onAuthStateChanged(auth, u => u ? load().catch(() => $('#app').innerHTML = '<p class="msg">هەڵە لە خوێندنەوەی داتا</p>') : loginView());
+token ? load() : loginView();
