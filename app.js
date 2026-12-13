@@ -56,13 +56,21 @@ function openM(id, play) {
   if (play) start();
 }
 
+const ytId = u => { const m = String(u).match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/))([\w-]{11})/); return m ? m[1] : null; };
+
 function start() {
   const s = $('#stage'); if (!s || !cur) return;
-  s.style.backgroundImage = 'none'; s.innerHTML = '<video controls autoplay playsinline></video>';
-  const v = s.firstChild, u = cur.video || '';
-  if (/\.m3u8/.test(u) && !v.canPlayType('application/vnd.apple.mpegurl') && window.Hls && Hls.isSupported()) { hls = new Hls(); hls.loadSource(u); hls.attachMedia(v); }
-  else v.src = u;
-  v.onerror = () => s.insertAdjacentHTML('beforeend', '<p class="perr">لینکی ڤیدیۆ کار ناکات</p>');
+  s.style.backgroundImage = 'none';
+  const u = cur.video || '', yt = ytId(u);
+  if (yt) {
+    s.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${yt}?autoplay=1&rel=0&playsinline=1" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen style="width:100%;height:100%;border:0"></iframe>`;
+  } else {
+    s.innerHTML = '<video controls autoplay playsinline></video>';
+    const v = s.firstChild;
+    if (/\.m3u8/.test(u) && !v.canPlayType('application/vnd.apple.mpegurl') && window.Hls && Hls.isSupported()) { hls = new Hls(); hls.loadSource(u); hls.attachMedia(v); }
+    else v.src = u;
+    v.onerror = () => s.insertAdjacentHTML('beforeend', '<p class="perr">لینکی ڤیدیۆ کار ناکات</p>');
+  }
   hist = [cur.id, ...hist.filter(x => x !== cur.id)].slice(0, 40); sv('hist', hist);
   updateDoc(doc(db, 'movies', cur.id), { views: increment(1) }).catch(() => {});
 }

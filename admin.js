@@ -26,7 +26,7 @@ function form(m = {}) {
   const cats = [...new Set(movies.map(x => x.category).filter(Boolean))];
   const f = (k, l, t = 'text', ex = '') => `<label>${l}<input id="f_${k}" type="${t}" value="${esc(m[k] ?? '')}" ${ex}></label>`;
   $('#mbox').innerHTML = `<button class="x" id="cl">✕</button><div class="form"><h2>${m.id ? 'دەستکاری فلم' : 'زیادکردنی فلم'}</h2>
-    ${f('title', 'ناوی فلم')}${f('video', 'لینکی ڤیدیۆ (.mp4 / .m3u8)', 'url', 'dir="ltr"')}${f('poster', 'لینکی پۆستەر', 'url', 'dir="ltr"')}${f('backdrop', 'لینکی وێنەی گەورە (ئارەزووییە)', 'url', 'dir="ltr"')}
+    ${f('title', 'ناوی فلم')}${f('video', 'لینکی ڤیدیۆ (.mp4 / .m3u8 / یوتیوب)', 'url', 'dir="ltr"')}${f('poster', 'لینکی پۆستەر', 'url', 'dir="ltr"')}${f('backdrop', 'لینکی وێنەی گەورە (ئارەزووییە)', 'url', 'dir="ltr"')}
     <div class="two">${f('category', 'جۆر (ئەکشن، دراما...)', 'text', 'list="cl"')}<datalist id="cl">${cats.map(c => `<option value="${esc(c)}">`).join('')}</datalist>${f('year', 'ساڵ', 'number')}</div>
     ${f('rating', 'هەڵسەنگاندن (٠ - ١٠)', 'number', 'step="0.1" min="0" max="10"')}
     <label>کورتەی چیرۆک<textarea id="f_desc" rows="3">${esc(m.desc || '')}</textarea></label>
