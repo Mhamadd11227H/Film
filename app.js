@@ -1,32 +1,41 @@
-
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ls = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } };
 const sv = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} };
 
-let movies = [], view = 'home', cat = '', q = '', cur = null, hls = null, timer, slide = 0;
+let movies = [], view = 'home', cat = '', q = '', cur = null, hls = null, hl = [], si = 0, htimer, sx = null;
 let favs = ls('favs', []), hist = ls('hist', []);
 
-const card = m => `<div class="card" data-id="${m.id}"><div class="poster"><img loading="lazy" src="${esc(m.poster)}" alt=""><button class="heart ${favs.includes(m.id) ? 'on' : ''}" data-fav="${m.id}">♥</button><div class="ov"><b>${esc(m.title)}</b><span>★ ${esc(m.rating || '-')}</span></div></div></div>`;
-const row = (t, ic, l, go) => l.length ? `<section><div class="rh"><h2>${ic} ${esc(t)}</h2><button class="more" data-go="${go}">بینینی هەموو ‹</button></div><div class="row">${l.map(card).join('')}</div></section>` : '';
-const grid = (t, l) => `<section><div class="rh"><h2>${t}</h2></div>${l.length ? `<div class="grid">${l.map(card).join('')}</div>` : '<p class="msg">هیچ فلمێک نییە</p>'}</section>`;
+const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: .06 }) : null;
+
+const card = (m, i = 0) => `<div class="card" data-id="${m.id}" style="--i:${Math.min(i, 12)}"><div class="poster"><img loading="lazy" src="${esc(m.poster)}" alt=""><button class="heart ${favs.includes(m.id) ? 'on' : ''}" data-fav="${m.id}" aria-label="دڵخواز">♥</button><div class="ov"><b dir="auto">${esc(m.title)}</b><span>★ ${esc(m.rating || '-')}</span></div></div></div>`;
+const row = (t, ic, l, go) => l.length ? `<section class="rv"><div class="rh"><h2>${ic} ${esc(t)}</h2><button class="more" data-go="${go}">بینینی هەموو <span>‹</span></button></div><div class="row">${l.map(card).join('')}</div></section>` : '';
+const grid = (t, l) => `<section class="rv"><div class="rh"><h2>${t}</h2></div>${l.length ? `<div class="grid">${l.map(card).join('')}</div>` : '<p class="msg">هیچ فلمێک نییە</p>'}</section>`;
 
 function hero() {
-  const f = movies.filter(m => m.featured), l = (f.length ? f : movies).slice(0, 5);
-  if (!l.length) return '';
-  return `<div class="hero" id="hero">${l.map((m, i) => `<div class="sl ${i ? '' : 'on'}" style="background-image:url('${esc(m.backdrop || m.poster)}')"><div class="hc"><span class="badge">★ فلمی تایبەت</span><h1>${esc(m.title)}</h1><div class="meta"><span>📅 ${esc(m.year || '')}</span><span>${esc(m.category || '')}</span><span>★ ${esc(m.rating || '-')}</span></div><p>${esc(m.desc || '')}</p><div class="btns"><button class="btn" data-play="${m.id}">▶ بینینی فلم</button><button class="btn ghost" data-id="${m.id}">زانیاری زیاتر</button></div></div></div>`).join('')}<button class="nav l" data-sl="-1">‹</button><button class="nav r" data-sl="1">›</button><div class="dots">${l.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div></div>`;
+  const f = movies.filter(m => m.featured);
+  hl = (f.length ? f : movies).slice(0, 6);
+  if (!hl.length) return '';
+  return `<div class="hero" id="hero">${hl.map(m => `<div class="hb" style="background-image:url('${esc(m.backdrop || m.poster)}')"></div>`).join('')}<div class="hin"><div class="ht" id="ht"></div><div class="cf"><div class="cfin" id="cfin">${hl.map((m, i) => `<div class="cfi" data-i="${i}"><img src="${esc(m.poster)}" alt=""></div>`).join('')}</div></div></div><div class="dots">${hl.map((_, i) => `<i data-d="${i}"></i>`).join('')}</div></div>`;
 }
 
-function moveSlide(d) {
-  const s = document.querySelectorAll('.sl'), p = document.querySelectorAll('.dots i');
-  if (!s.length) return;
-  s[slide].classList.remove('on'); p[slide].classList.remove('on');
-  slide = (slide + d + s.length) % s.length;
-  s[slide].classList.add('on'); p[slide].classList.add('on');
+function setSlide(i) {
+  const n = hl.length; if (!n) return;
+  si = (i + n) % n; const m = hl[si], k = innerWidth < 820 ? .62 : 1;
+  document.querySelectorAll('.hb').forEach((e, j) => e.classList.toggle('on', j === si));
+  document.querySelectorAll('.dots i').forEach((e, j) => e.classList.toggle('on', j === si));
+  document.querySelectorAll('.cfi').forEach((e, j) => {
+    let d = j - si; if (d > n / 2) d -= n; if (d < -n / 2) d += n; const a = Math.abs(d);
+    e.style.transform = `translateX(${-d * 120 * k}px) translateZ(${-a * 150}px) rotateY(${d * 42}deg) scale(${a ? 1 : 1.08})`;
+    e.style.opacity = a > 2 ? 0 : 1 - a * .22; e.style.filter = `brightness(${1 - a * .28})`;
+    e.style.zIndex = 10 - a; e.style.pointerEvents = a > 2 ? 'none' : 'auto';
+  });
+  $('#ht').innerHTML = `<span class="badge">★ فلمی تایبەت</span><h1 dir="auto">${esc(m.title)}</h1><div class="meta"><span>📅 ${esc(m.year || '-')}</span><span>${esc(m.category || '')}</span><span>★ ${esc(m.rating || '-')}</span></div><p>${esc(m.desc || '')}</p><div class="btns"><button class="btn" data-play="${m.id}">▶ بینینی فلم</button><button class="btn ghost" data-id="${m.id}">زانیاری زیاتر</button></div>`;
 }
+const auto = () => { clearInterval(htimer); htimer = setInterval(() => setSlide(si + 1), 6500); };
 
 function render() {
-  clearInterval(timer); slide = 0;
+  clearInterval(htimer); si = 0;
   document.querySelectorAll('.nv').forEach(b => b.classList.toggle('on', !q && b.dataset.go === view));
   $('#fc').textContent = favs.length;
   const by = id => movies.find(m => m.id === id), cats = [...new Set(movies.map(m => m.category).filter(Boolean))];
@@ -35,22 +44,23 @@ function render() {
   else if (q) h = grid('ئەنجامی گەڕان: ' + esc(q), movies.filter(m => m.title.toLowerCase().includes(q.toLowerCase())));
   else if (view === 'home') {
     const pop = [...movies].sort((a, b) => (b.rating || 0) - (a.rating || 0)).slice(0, 14);
-    h = hero() + row('زۆرترین بینراو', '🔥', pop, 'all') + row('نوێترین فلمەکان', '✨', movies.slice(0, 14), 'all') +
+    h = hero() + row('زۆرترین هەڵسەنگاندن', '🔥', pop, 'all') + row('نوێترین فلمەکان', '✨', movies.slice(0, 14), 'all') +
       cats.map(c => row(c, '🎬', movies.filter(m => m.category === c).slice(0, 14), 'genres')).join('');
   }
   else if (view === 'all') h = grid('هەموو فلمەکان', movies);
   else if (view === 'favs') h = grid('♥ دڵخوازەکان', favs.map(by).filter(Boolean));
   else if (view === 'hist') h = grid('🕘 مێژوو', hist.map(by).filter(Boolean));
   else if (view === 'genres') h = `<div class="chips">${['', ...cats].map(c => `<button class="chip ${c === cat ? 'on' : ''}" data-cat="${esc(c)}">${c ? esc(c) : 'هەموو'}</button>`).join('')}</div>` + grid('جۆرەکان', movies.filter(m => !cat || m.category === cat));
-  else if (view === 'set') h = '<section><div class="rh"><h2>⚙ ڕێکخستنەکان</h2></div><div class="btns"><button class="btn ghost" data-clear="hist">سڕینەوەی مێژوو</button><button class="btn ghost" data-clear="favs">سڕینەوەی دڵخوازەکان</button></div></section>';
-  $('#main').innerHTML = h;
-  if ($('#hero')) timer = setInterval(() => moveSlide(1), 6000);
+  else if (view === 'set') h = '<section class="rv"><div class="rh"><h2>⚙ ڕێکخستنەکان</h2></div><div class="btns"><button class="btn ghost" data-clear="hist">سڕینەوەی مێژوو</button><button class="btn ghost" data-clear="favs">سڕینەوەی دڵخوازەکان</button></div></section>';
+  const m = $('#main'); m.innerHTML = h; m.classList.remove('swap'); void m.offsetWidth; m.classList.add('swap');
+  m.querySelectorAll('.rv').forEach(el => io ? io.observe(el) : el.classList.add('in'));
+  if ($('#hero')) { setSlide(0); auto(); }
 }
 
 function openM(id, play) {
   const m = movies.find(x => x.id === id); if (!m) return; cur = m;
-  $('#mbox').innerHTML = `<button class="x" data-close>✕</button><div class="stage" id="stage" style="background-image:url('${esc(m.backdrop || m.poster)}')"><button class="bigplay" data-start>▶</button></div><div class="mi"><h2>${esc(m.title)}</h2><div class="meta"><span>📅 ${esc(m.year || '-')}</span><span>${esc(m.category || '')}</span><span>★ ${esc(m.rating || '-')}</span></div><p>${esc(m.desc || '')}</p><button class="btn ghost heartb ${favs.includes(m.id) ? 'on' : ''}" data-fav="${m.id}">♥ دڵخواز</button></div>`;
-  $('#modal').classList.add('on');
+  $('#mbox').innerHTML = `<button class="x" data-close>✕</button><div class="stage" id="stage" style="background-image:url('${esc(m.backdrop || m.poster)}')"><button class="bigplay" data-start>▶</button></div><div class="mh"><img src="${esc(m.poster)}" alt=""><div><h2 dir="auto">${esc(m.title)}</h2><div class="meta"><span>📅 ${esc(m.year || '-')}</span><span>${esc(m.category || '')}</span><span>★ ${esc(m.rating || '-')}</span></div></div></div><div class="mi"><p>${esc(m.desc || '')}</p><div class="btns"><button class="btn" data-start>▶ بینینی فلم</button><button class="btn ghost heartb ${favs.includes(m.id) ? 'on' : ''}" data-fav="${m.id}">♥ دڵخواز</button></div></div>`;
+  $('#modal').classList.add('on'); document.body.style.overflow = 'hidden';
   if (play) start();
 }
 
@@ -60,9 +70,8 @@ function start() {
   const s = $('#stage'); if (!s || !cur) return;
   s.style.backgroundImage = 'none';
   const u = cur.video || '', yt = ytId(u);
-  if (yt) {
-    s.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${yt}?autoplay=1&rel=0&playsinline=1" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen style="width:100%;height:100%;border:0"></iframe>`;
-  } else {
+  if (yt) s.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${yt}?autoplay=1&rel=0&playsinline=1" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen></iframe>`;
+  else {
     s.innerHTML = '<video controls autoplay playsinline></video>';
     const v = s.firstChild;
     if (/\.m3u8/.test(u) && !v.canPlayType('application/vnd.apple.mpegurl') && window.Hls && Hls.isSupported()) { hls = new Hls(); hls.loadSource(u); hls.attachMedia(v); }
@@ -75,29 +84,52 @@ function start() {
 function closeM() {
   const v = $('#modal video'); if (v) v.pause();
   if (hls) { hls.destroy(); hls = null; }
-  $('#mbox').innerHTML = ''; $('#modal').classList.remove('on'); cur = null;
+  $('#mbox').innerHTML = ''; $('#modal').classList.remove('on'); document.body.style.overflow = ''; cur = null;
 }
 
 document.addEventListener('click', e => {
-  const t = e.target, g = s => t.closest(s);
-  let el;
+  const t = e.target, g = s => t.closest(s); let el;
   if ((el = g('[data-fav]'))) {
     e.stopPropagation(); const id = el.dataset.fav, on = !favs.includes(id);
     favs = on ? [...favs, id] : favs.filter(x => x !== id); sv('favs', favs);
     document.querySelectorAll(`[data-fav="${id}"]`).forEach(b => b.classList.toggle('on', on));
-    $('#fc').textContent = favs.length; if (view === 'favs' && !$('#modal.on')) render(); return;
+    const fc = $('#fc'); fc.textContent = favs.length; fc.classList.remove('bump'); void fc.offsetWidth; fc.classList.add('bump');
+    if (view === 'favs' && !$('#modal.on')) render(); return;
   }
   if ((el = g('[data-play]'))) return openM(el.dataset.play, true);
   if (g('[data-start]')) return start();
   if (g('[data-close]') || t.id === 'modal') return closeM();
-  if ((el = g('[data-sl]'))) { clearInterval(timer); return moveSlide(+el.dataset.sl); }
-  if ((el = g('[data-go]'))) { view = el.dataset.go; q = ''; $('#q').value = ''; cat = ''; render(); return window.scrollTo(0, 0); }
+  if ((el = g('[data-i]'))) { const i = +el.dataset.i; if (i === si) return openM(hl[si].id); setSlide(i); return auto(); }
+  if ((el = g('[data-d]'))) { setSlide(+el.dataset.d); return auto(); }
+  if ((el = g('[data-go]'))) { view = el.dataset.go; q = ''; $('#q').value = ''; cat = ''; render(); return window.scrollTo({ top: 0 }); }
   if ((el = g('[data-cat]'))) { cat = el.dataset.cat; return render(); }
   if ((el = g('[data-clear]'))) { if (el.dataset.clear === 'hist') { hist = []; sv('hist', []) } else { favs = []; sv('favs', []) } return render(); }
   if ((el = g('[data-id]'))) return openM(el.dataset.id);
 });
+
+document.addEventListener('pointermove', e => {
+  if (e.pointerType !== 'mouse' || !e.target.closest) return;
+  const p = e.target.closest('.poster');
+  if (p) {
+    const r = p.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+    p.style.setProperty('--ry', (x - .5) * 18 + 'deg'); p.style.setProperty('--rx', (.5 - y) * 18 + 'deg');
+    p.style.setProperty('--mx', x * 100 + '%'); p.style.setProperty('--my', y * 100 + '%');
+  }
+  const h = e.target.closest('#hero');
+  if (h) { const r = h.getBoundingClientRect(), c = $('#cfin'); c.style.setProperty('--px', (e.clientX - r.left) / r.width - .5); c.style.setProperty('--py', (e.clientY - r.top) / r.height - .5); }
+});
+document.addEventListener('pointerout', e => {
+  const p = e.target.closest && e.target.closest('.poster');
+  if (p && !p.contains(e.relatedTarget)) { p.style.setProperty('--rx', '0deg'); p.style.setProperty('--ry', '0deg'); }
+});
+document.addEventListener('pointerdown', e => { sx = e.target.closest && e.target.closest('.cf') ? e.clientX : null; });
+document.addEventListener('pointerup', e => {
+  if (sx === null) return; const dx = e.clientX - sx; sx = null;
+  if (Math.abs(dx) > 45) { setSlide(si + (dx > 0 ? -1 : 1)); auto(); }
+});
 $('#q').addEventListener('input', e => { q = e.target.value.trim(); render(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeM(); });
+addEventListener('resize', () => { if ($('#hero')) setSlide(si); });
 
 (async () => {
   try {
