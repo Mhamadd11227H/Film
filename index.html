@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ckb" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MovieHub</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="logo"><i>▶</i><span>Movie<b>Hub</b></span></div>
+  <label class="search"><span>🔍</span><input id="q" type="search" placeholder="گەڕان بە ناوی فلم..."></label>
+  <button class="fbtn" data-go="favs">♥<em id="fc">0</em></button>
+</header>
+<div class="wrap">
+  <aside class="side">
+    <button class="nv on" data-go="home"><i>🏠</i><span>ماڵەوە</span></button>
+    <button class="nv" data-go="all"><i>🎬</i><span>هەموو فلمەکان</span></button>
+    <button class="nv" data-go="favs"><i>♥</i><span>دڵخوازەکان</span></button>
+    <button class="nv" data-go="genres"><i>▦</i><span>جۆرەکان</span></button>
+    <button class="nv" data-go="hist"><i>🕘</i><span>مێژوو</span></button>
+    <button class="nv" data-go="set"><i>⚙</i><span>ڕێکخستنەکان</span></button>
+  </aside>
+  <main id="main"><p class="msg">چاوەڕێ بە...</p></main>
+</div>
+<div class="modal" id="modal"><div class="box" id="mbox"></div></div>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.8/dist/hls.min.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
