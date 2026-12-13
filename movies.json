@@ -10,7 +10,14 @@
   "desc": "",
   "featured": false,
   "series": true,
-  "episodes": [],
+  "episodes": [
+   {
+    "id": "mxm57vpd",
+    "title": "ئەڵقەی 1",
+    "video": "https://youtu.be/JC6_voXaw1M?si=cRDvijtGhjNIR7dr",
+    "createdAt": 1797184448833
+   }
+  ],
   "id": "mxm577fy",
   "createdAt": 1797184417390
  },
